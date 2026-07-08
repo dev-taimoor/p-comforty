@@ -1,1 +1,1 @@
-export type Role = 'Manager' | 'Viewer';
+export type Role = 'ComplianceManager' | 'Auditor' | 'Viewer';

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 export type AuditAction =
+  | 'CaseReported'
   | 'CaseTriaged'
   | 'InvestigationOutcomeRecorded'
   | 'CorrectiveActionStatusUpdated'

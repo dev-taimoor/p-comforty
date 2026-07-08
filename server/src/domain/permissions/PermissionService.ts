@@ -2,6 +2,7 @@ import { Role } from './Role';
 import { AuthorizationError } from '../errors/DomainError';
 
 export type CaseAction =
+  | 'create'
   | 'triage'
   | 'recordInvestigationOutcome'
   | 'recordCorrectiveAction'
@@ -14,15 +15,21 @@ export type CaseAction =
  * Deliberately has zero knowledge of case state — that's ClosurePolicy's job.
  * Stateless and dependency-free: trivially unit testable, trivially reused
  * from any service without DI ceremony.
+ *
+ * Auditor and Viewer end up with identical (empty) permission sets here —
+ * the proposal only distinguishes them by read-access semantics, not
+ * mutation capability, so there is no branch to write for that difference.
  */
 const ROLE_PERMISSIONS: Readonly<Record<Role, ReadonlySet<CaseAction>>> = {
-  Manager: new Set<CaseAction>([
+  ComplianceManager: new Set<CaseAction>([
+    'create',
     'triage',
     'recordInvestigationOutcome',
     'recordCorrectiveAction',
     'recordReviewNote',
     'close',
   ]),
+  Auditor: new Set<CaseAction>([]),
   Viewer: new Set<CaseAction>([]),
 };
 
