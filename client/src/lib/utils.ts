@@ -1,3 +1,6 @@
-// TODO: shadcn/ui's standard cn() helper (clsx + tailwind-merge), used by
-// every shadcn component. Generated verbatim by `npx shadcn init`.
-export {};
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}

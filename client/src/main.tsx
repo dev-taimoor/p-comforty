@@ -1,4 +1,14 @@
-// TODO: ReactDOM.createRoot bootstrap. Providers, outermost to innermost:
-// QueryClientProvider (lib/queryClient.ts) -> RouterProvider (routes/router.tsx).
-// Import index.css here.
-export {};
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { App } from './App';
+import { queryClient } from './lib/queryClient';
+import './index.css';
+
+ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+  <React.StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <App />
+    </QueryClientProvider>
+  </React.StrictMode>,
+);

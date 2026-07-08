@@ -1,3 +1,0 @@
-# shadcn/ui components get generated into this folder via `npx shadcn add <component>`.
-# TODO: run shadcn CLI to add button, card, badge, dialog, form, input,
-# textarea, select, table, toast (or sonner) as needed by the features below.
