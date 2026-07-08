@@ -12,13 +12,13 @@ import { z } from 'zod';
  */
 
 export const caseIdParamSchema = z.object({
-  id: z.string().trim().min(1, 'Case id is required.'),
+  id: z.string().trim().min(1, 'Case id is required.').max(200),
 });
 
 export const createCaseSchema = z.object({
-  title: z.string().trim().min(1, 'Title is required.'),
-  description: z.string().trim().min(1, 'Description is required.'),
-  reportedBy: z.string().trim().min(1, 'Reported by is required.'),
+  title: z.string().trim().min(1, 'Title is required.').max(200),
+  description: z.string().trim().min(1, 'Description is required.').max(5000),
+  reportedBy: z.string().trim().min(1, 'Reported by is required.').max(200),
 });
 
 export const triageSchema = z.object({
@@ -27,7 +27,7 @@ export const triageSchema = z.object({
   isRepeatIncident: z.boolean(),
   requiresInvestigation: z.boolean(),
   requiresCorrectiveAction: z.boolean(),
-  notes: z.string().trim().min(1).optional(),
+  notes: z.string().trim().min(1).max(2000).optional(),
 });
 
 export const investigationSchema = z.object({
@@ -39,5 +39,5 @@ export const correctiveActionSchema = z.object({
 });
 
 export const closeCaseSchema = z.object({
-  reviewNote: z.string().trim().min(1).optional(),
+  reviewNote: z.string().trim().min(1).max(2000).optional(),
 });

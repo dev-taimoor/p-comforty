@@ -8,9 +8,9 @@ import { z } from 'zod';
  */
 
 export const createCaseSchema = z.object({
-  title: z.string().trim().min(1, 'Title is required.'),
-  description: z.string().trim().min(1, 'Description is required.'),
-  reportedBy: z.string().trim().min(1, 'Reported by is required.'),
+  title: z.string().trim().min(1, 'Title is required.').max(200),
+  description: z.string().trim().min(1, 'Description is required.').max(5000),
+  reportedBy: z.string().trim().min(1, 'Reported by is required.').max(200),
 });
 export type CreateCaseFormValues = z.infer<typeof createCaseSchema>;
 
@@ -20,7 +20,7 @@ export const triageSchema = z.object({
   isRepeatIncident: z.boolean(),
   requiresInvestigation: z.boolean(),
   requiresCorrectiveAction: z.boolean(),
-  notes: z.string().trim().min(1).optional().or(z.literal('')),
+  notes: z.string().trim().min(1).max(2000).optional().or(z.literal('')),
 });
 export type TriageFormValues = z.infer<typeof triageSchema>;
 
@@ -39,6 +39,6 @@ export const correctiveActionSchema = z.object({
 export type CorrectiveActionFormValues = z.infer<typeof correctiveActionSchema>;
 
 export const closeCaseSchema = z.object({
-  reviewNote: z.string().trim().min(1).optional().or(z.literal('')),
+  reviewNote: z.string().trim().min(1).max(2000).optional().or(z.literal('')),
 });
 export type CloseCaseFormValues = z.infer<typeof closeCaseSchema>;
