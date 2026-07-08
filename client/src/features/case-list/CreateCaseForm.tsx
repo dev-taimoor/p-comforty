@@ -1,39 +1,30 @@
-import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { TextField, TextareaField } from '@/components/shared/FormControls';
+import { createCaseSchema, CreateCaseFormValues } from '@/validation/caseSchemas';
 import { useCreateCase } from '@/hooks/useCaseMutations';
 
 /**
- * Plain controlled form for now (no React Hook Form / Zod yet — that's a
- * later phase). Exists so POST /cases has a reachable caller from the UI;
- * without it CaseService.createCase would be dead code from the client's
- * perspective.
+ * Exists so POST /cases has a reachable caller from the UI; without it
+ * CaseService.createCase would be dead code from the client's perspective.
  */
 export function CreateCaseForm({ onCreated }: { onCreated: () => void }) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [reportedBy, setReportedBy] = useState('');
   const createCase = useCreateCase();
+  const { control, handleSubmit, reset, formState } = useForm<CreateCaseFormValues>({
+    resolver: zodResolver(createCaseSchema),
+    mode: 'onTouched',
+    defaultValues: { title: '', description: '', reportedBy: '' },
+  });
 
-  const canSubmit = title.trim() && description.trim() && reportedBy.trim() && !createCase.isPending;
-
-  function handleSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    if (!canSubmit) return;
-    createCase.mutate(
-      { title: title.trim(), description: description.trim(), reportedBy: reportedBy.trim() },
-      {
-        onSuccess: () => {
-          setTitle('');
-          setDescription('');
-          setReportedBy('');
-          onCreated();
-        },
+  function onSubmit(values: CreateCaseFormValues) {
+    createCase.mutate(values, {
+      onSuccess: () => {
+        reset();
+        onCreated();
       },
-    );
+    });
   }
 
   return (
@@ -42,35 +33,20 @@ export function CreateCaseForm({ onCreated }: { onCreated: () => void }) {
         <CardTitle>Report a new case</CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="new-case-title">Title</Label>
-            <Input
-              id="new-case-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Loading bay slip"
-              required
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="new-case-reportedBy">Reported by</Label>
-            <Input
-              id="new-case-reportedBy"
-              value={reportedBy}
-              onChange={(e) => setReportedBy(e.target.value)}
-              placeholder="frontline@example.com"
-              required
-            />
-          </div>
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="new-case-description">Description</Label>
-            <Textarea
-              id="new-case-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
+        <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-2" noValidate>
+          <TextField control={control} name="title" label="Title" placeholder="Loading bay slip" />
+          <TextField
+            control={control}
+            name="reportedBy"
+            label="Reported by"
+            placeholder="frontline@example.com"
+          />
+          <div className="sm:col-span-2">
+            <TextareaField
+              control={control}
+              name="description"
+              label="Description"
               placeholder="A worker slipped near the loading bay. No injury reported, but the area was wet and there was no warning sign."
-              required
             />
           </div>
           {createCase.isError && (
@@ -79,7 +55,7 @@ export function CreateCaseForm({ onCreated }: { onCreated: () => void }) {
             </p>
           )}
           <div className="sm:col-span-2">
-            <Button type="submit" disabled={!canSubmit}>
+            <Button type="submit" disabled={!formState.isValid || createCase.isPending}>
               {createCase.isPending ? 'Reporting…' : 'Report case'}
             </Button>
           </div>

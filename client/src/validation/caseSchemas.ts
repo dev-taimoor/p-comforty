@@ -1,5 +1,44 @@
-// TODO: Zod schemas mirroring server/src/api/validators/caseValidators.ts,
-// used as the resolver for React Hook Form in TriageForm (and any other
-// forms). Client-side validation is UX-only (fast feedback) — server is
-// still the source of truth.
-export {};
+import { z } from 'zod';
+
+/**
+ * Hand-mirrored, client-side copies of server/src/api/validators/
+ * caseValidators.ts — same documented trade-off as api/types.ts (see
+ * decisions.md). These exist purely for fast inline feedback; the server
+ * remains the actual source of truth and re-validates independently.
+ */
+
+export const createCaseSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required.'),
+  description: z.string().trim().min(1, 'Description is required.'),
+  reportedBy: z.string().trim().min(1, 'Reported by is required.'),
+});
+export type CreateCaseFormValues = z.infer<typeof createCaseSchema>;
+
+export const triageSchema = z.object({
+  hasInjury: z.boolean(),
+  hazardPresent: z.boolean(),
+  isRepeatIncident: z.boolean(),
+  requiresInvestigation: z.boolean(),
+  requiresCorrectiveAction: z.boolean(),
+  notes: z.string().trim().min(1).optional().or(z.literal('')),
+});
+export type TriageFormValues = z.infer<typeof triageSchema>;
+
+export const investigationSchema = z.object({
+  outcome: z.enum(['Cleared', 'ConfirmedIssue'], {
+    errorMap: () => ({ message: 'Select an outcome.' }),
+  }),
+});
+export type InvestigationFormValues = z.infer<typeof investigationSchema>;
+
+export const correctiveActionSchema = z.object({
+  status: z.enum(['Open', 'Completed'], {
+    errorMap: () => ({ message: 'Select a status.' }),
+  }),
+});
+export type CorrectiveActionFormValues = z.infer<typeof correctiveActionSchema>;
+
+export const closeCaseSchema = z.object({
+  reviewNote: z.string().trim().min(1).optional().or(z.literal('')),
+});
+export type CloseCaseFormValues = z.infer<typeof closeCaseSchema>;

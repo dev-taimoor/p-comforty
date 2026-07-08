@@ -1,15 +1,19 @@
-import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { BlockerList } from '@/components/shared/BlockerList';
+import { TextareaField } from '@/components/shared/FormControls';
+import { closeCaseSchema, CloseCaseFormValues } from '@/validation/caseSchemas';
 import { useCloseCase } from '@/hooks/useCaseMutations';
 import { CaseDetailDto } from '@/api/types';
 
 export function ClosureAssistant({ detail, canAct }: { detail: CaseDetailDto; canAct: boolean }) {
-  const [reviewNote, setReviewNote] = useState('');
   const closeCase = useCloseCase(detail.id);
+  const { control, handleSubmit } = useForm<CloseCaseFormValues>({
+    resolver: zodResolver(closeCaseSchema),
+    defaultValues: { reviewNote: '' },
+  });
 
   if (detail.status === 'Closed') {
     return (
@@ -27,6 +31,10 @@ export function ClosureAssistant({ detail, canAct }: { detail: CaseDetailDto; ca
     );
   }
 
+  function onSubmit(values: CloseCaseFormValues) {
+    closeCase.mutate({ reviewNote: values.reviewNote?.trim() || undefined });
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -37,29 +45,27 @@ export function ClosureAssistant({ detail, canAct }: { detail: CaseDetailDto; ca
         <BlockerList canClose={detail.closureEvaluation.canClose} blockers={detail.closureEvaluation.blockers} />
 
         {detail.status === 'Triaged' && (
-          <>
-            <div className="space-y-1.5">
-              <Label htmlFor="review-note">Review note {detail.riskLevel === 'High' || detail.riskLevel === 'Critical' ? '(required for this risk level)' : '(optional)'}</Label>
-              <Textarea
-                id="review-note"
-                value={reviewNote}
-                onChange={(e) => setReviewNote(e.target.value)}
-                disabled={!canAct}
-                placeholder="Reviewed with site manager, corrective action confirmed complete."
-              />
-            </div>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+            <TextareaField
+              control={control}
+              name="reviewNote"
+              label={`Review note ${
+                detail.riskLevel === 'High' || detail.riskLevel === 'Critical'
+                  ? '(required for this risk level)'
+                  : '(optional)'
+              }`}
+              placeholder="Reviewed with site manager, corrective action confirmed complete."
+              disabled={!canAct}
+            />
             {closeCase.isError && (
               <p role="alert" className="text-sm text-destructive">
                 {closeCase.error.message}
               </p>
             )}
-            <Button
-              disabled={!canAct || closeCase.isPending}
-              onClick={() => closeCase.mutate({ reviewNote: reviewNote.trim() || undefined })}
-            >
+            <Button type="submit" disabled={!canAct || closeCase.isPending}>
               {closeCase.isPending ? 'Closing…' : 'Close case'}
             </Button>
-          </>
+          </form>
         )}
       </CardContent>
     </Card>

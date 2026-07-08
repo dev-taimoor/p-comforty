@@ -1,17 +1,23 @@
-import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
+import { CheckboxField, TextareaField, SelectField } from '@/components/shared/FormControls';
+import {
+  triageSchema,
+  TriageFormValues,
+  investigationSchema,
+  InvestigationFormValues,
+  correctiveActionSchema,
+  CorrectiveActionFormValues,
+} from '@/validation/caseSchemas';
 import {
   useSubmitTriage,
   useRecordInvestigation,
   useUpdateCorrectiveAction,
 } from '@/hooks/useCaseMutations';
-import { CaseDetailDto, InvestigationOutcome, CorrectiveActionStatus } from '@/api/types';
+import { CaseDetailDto, CorrectiveActionStatus } from '@/api/types';
 
 /**
  * Triage, investigation-outcome, and corrective-action-status controls are
@@ -78,24 +84,22 @@ function TriageSummary({ detail }: { detail: CaseDetailDto }) {
 }
 
 function TriageSection({ caseId, canAct }: { caseId: string; canAct: boolean }) {
-  const [hasInjury, setHasInjury] = useState(false);
-  const [hazardPresent, setHazardPresent] = useState(false);
-  const [isRepeatIncident, setIsRepeatIncident] = useState(false);
-  const [requiresInvestigation, setRequiresInvestigation] = useState(false);
-  const [requiresCorrectiveAction, setRequiresCorrectiveAction] = useState(false);
-  const [notes, setNotes] = useState('');
   const submitTriage = useSubmitTriage(caseId);
+  const { control, handleSubmit, formState } = useForm<TriageFormValues>({
+    resolver: zodResolver(triageSchema),
+    mode: 'onTouched',
+    defaultValues: {
+      hasInjury: false,
+      hazardPresent: false,
+      isRepeatIncident: false,
+      requiresInvestigation: false,
+      requiresCorrectiveAction: false,
+      notes: '',
+    },
+  });
 
-  function handleSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    submitTriage.mutate({
-      hasInjury,
-      hazardPresent,
-      isRepeatIncident,
-      requiresInvestigation,
-      requiresCorrectiveAction,
-      notes: notes.trim() || undefined,
-    });
+  function onSubmit(values: TriageFormValues) {
+    submitTriage.mutate({ ...values, notes: values.notes?.trim() || undefined });
   }
 
   return (
@@ -105,45 +109,40 @@ function TriageSection({ caseId, canAct }: { caseId: string; canAct: boolean }) 
         <CardDescription>Risk level is calculated automatically from the factors below.</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div className="grid gap-3 sm:grid-cols-3">
-            <CheckboxField id="hasInjury" label="Injury reported" checked={hasInjury} onChange={setHasInjury} disabled={!canAct} />
-            <CheckboxField id="hazardPresent" label="Hazard present" checked={hazardPresent} onChange={setHazardPresent} disabled={!canAct} />
-            <CheckboxField id="isRepeatIncident" label="Repeat incident" checked={isRepeatIncident} onChange={setIsRepeatIncident} disabled={!canAct} />
+            <CheckboxField control={control} name="hasInjury" label="Injury reported" disabled={!canAct} />
+            <CheckboxField control={control} name="hazardPresent" label="Hazard present" disabled={!canAct} />
+            <CheckboxField control={control} name="isRepeatIncident" label="Repeat incident" disabled={!canAct} />
           </div>
           <Separator />
           <div className="grid gap-3 sm:grid-cols-2">
             <CheckboxField
-              id="requiresInvestigation"
+              control={control}
+              name="requiresInvestigation"
               label="Requires investigation"
-              checked={requiresInvestigation}
-              onChange={setRequiresInvestigation}
               disabled={!canAct}
             />
             <CheckboxField
-              id="requiresCorrectiveAction"
+              control={control}
+              name="requiresCorrectiveAction"
               label="Requires corrective action"
-              checked={requiresCorrectiveAction}
-              onChange={setRequiresCorrectiveAction}
               disabled={!canAct}
             />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="triage-notes">Notes (optional)</Label>
-            <Textarea
-              id="triage-notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              disabled={!canAct}
-              placeholder="Any context for this triage decision"
-            />
-          </div>
+          <TextareaField
+            control={control}
+            name="notes"
+            label="Notes (optional)"
+            placeholder="Any context for this triage decision"
+            disabled={!canAct}
+          />
           {submitTriage.isError && (
             <p role="alert" className="text-sm text-destructive">
               {submitTriage.error.message}
             </p>
           )}
-          <Button type="submit" disabled={!canAct || submitTriage.isPending}>
+          <Button type="submit" disabled={!canAct || !formState.isValid || submitTriage.isPending}>
             {submitTriage.isPending ? 'Recording…' : 'Record triage'}
           </Button>
         </form>
@@ -152,32 +151,16 @@ function TriageSection({ caseId, canAct }: { caseId: string; canAct: boolean }) 
   );
 }
 
-function CheckboxField({
-  id,
-  label,
-  checked,
-  onChange,
-  disabled,
-}: {
-  id: string;
-  label: string;
-  checked: boolean;
-  onChange: (value: boolean) => void;
-  disabled: boolean;
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <Checkbox id={id} checked={checked} onCheckedChange={(v) => onChange(v === true)} disabled={disabled} />
-      <Label htmlFor={id} className="font-normal">
-        {label}
-      </Label>
-    </div>
-  );
-}
-
 function InvestigationSection({ caseId, canAct }: { caseId: string; canAct: boolean }) {
-  const [outcome, setOutcome] = useState<InvestigationOutcome | ''>('');
   const recordInvestigation = useRecordInvestigation(caseId);
+  const { control, handleSubmit, formState } = useForm<InvestigationFormValues>({
+    resolver: zodResolver(investigationSchema),
+    mode: 'onTouched',
+  });
+
+  function onSubmit(values: InvestigationFormValues) {
+    recordInvestigation.mutate(values);
+  }
 
   return (
     <Card>
@@ -185,34 +168,28 @@ function InvestigationSection({ caseId, canAct }: { caseId: string; canAct: bool
         <CardTitle>Investigation outcome</CardTitle>
         <CardDescription>This case was flagged as requiring an investigation.</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="investigation-outcome">Outcome</Label>
-          <Select
-            value={outcome}
-            onValueChange={(value) => setOutcome(value as InvestigationOutcome)}
+      <CardContent>
+        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-wrap items-end gap-3" noValidate>
+          <SelectField
+            control={control}
+            name="outcome"
+            label="Outcome"
+            placeholder="Select outcome"
             disabled={!canAct}
-          >
-            <SelectTrigger id="investigation-outcome" className="w-48">
-              <SelectValue placeholder="Select outcome" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Cleared">Cleared</SelectItem>
-              <SelectItem value="ConfirmedIssue">Confirmed issue</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <Button
-          disabled={!canAct || !outcome || recordInvestigation.isPending}
-          onClick={() => outcome && recordInvestigation.mutate({ outcome })}
-        >
-          {recordInvestigation.isPending ? 'Saving…' : 'Save outcome'}
-        </Button>
-        {recordInvestigation.isError && (
-          <p role="alert" className="w-full text-sm text-destructive">
-            {recordInvestigation.error.message}
-          </p>
-        )}
+            options={[
+              { value: 'Cleared', label: 'Cleared' },
+              { value: 'ConfirmedIssue', label: 'Confirmed issue' },
+            ]}
+          />
+          <Button type="submit" disabled={!canAct || !formState.isValid || recordInvestigation.isPending}>
+            {recordInvestigation.isPending ? 'Saving…' : 'Save outcome'}
+          </Button>
+          {recordInvestigation.isError && (
+            <p role="alert" className="w-full text-sm text-destructive">
+              {recordInvestigation.error.message}
+            </p>
+          )}
+        </form>
       </CardContent>
     </Card>
   );
@@ -227,8 +204,16 @@ function CorrectiveActionSection({
   canAct: boolean;
   currentStatus: CorrectiveActionStatus | null;
 }) {
-  const [status, setStatus] = useState<CorrectiveActionStatus>(currentStatus ?? 'Open');
   const updateCorrectiveAction = useUpdateCorrectiveAction(caseId);
+  const { control, handleSubmit, formState } = useForm<CorrectiveActionFormValues>({
+    resolver: zodResolver(correctiveActionSchema),
+    mode: 'onTouched',
+    defaultValues: { status: currentStatus ?? 'Open' },
+  });
+
+  function onSubmit(values: CorrectiveActionFormValues) {
+    updateCorrectiveAction.mutate(values);
+  }
 
   return (
     <Card>
@@ -236,30 +221,27 @@ function CorrectiveActionSection({
         <CardTitle>Corrective action</CardTitle>
         <CardDescription>This case was flagged as requiring corrective action.</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="corrective-action-status">Status</Label>
-          <Select value={status} onValueChange={(value) => setStatus(value as CorrectiveActionStatus)} disabled={!canAct}>
-            <SelectTrigger id="corrective-action-status" className="w-48">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Open">Open</SelectItem>
-              <SelectItem value="Completed">Completed</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <Button
-          disabled={!canAct || updateCorrectiveAction.isPending}
-          onClick={() => updateCorrectiveAction.mutate({ status })}
-        >
-          {updateCorrectiveAction.isPending ? 'Saving…' : 'Update status'}
-        </Button>
-        {updateCorrectiveAction.isError && (
-          <p role="alert" className="w-full text-sm text-destructive">
-            {updateCorrectiveAction.error.message}
-          </p>
-        )}
+      <CardContent>
+        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-wrap items-end gap-3" noValidate>
+          <SelectField
+            control={control}
+            name="status"
+            label="Status"
+            disabled={!canAct}
+            options={[
+              { value: 'Open', label: 'Open' },
+              { value: 'Completed', label: 'Completed' },
+            ]}
+          />
+          <Button type="submit" disabled={!canAct || !formState.isValid || updateCorrectiveAction.isPending}>
+            {updateCorrectiveAction.isPending ? 'Saving…' : 'Update status'}
+          </Button>
+          {updateCorrectiveAction.isError && (
+            <p role="alert" className="w-full text-sm text-destructive">
+              {updateCorrectiveAction.error.message}
+            </p>
+          )}
+        </form>
       </CardContent>
     </Card>
   );
