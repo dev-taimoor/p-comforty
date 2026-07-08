@@ -39,7 +39,7 @@ export function AttentionNeededList({ cases }: { cases: CaseSummaryDto[] }) {
               <li key={c.id}>
                 <Link
                   to={`/cases/${c.id}`}
-                  className="flex items-center justify-between gap-4 py-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded"
+                  className="-mx-3 flex items-center justify-between gap-4 rounded-md px-3 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   <div className="min-w-0">
                     <p className="truncate font-medium">{c.title}</p>

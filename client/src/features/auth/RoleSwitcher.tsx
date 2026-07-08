@@ -9,11 +9,11 @@ export function RoleSwitcher() {
 
   return (
     <div className="flex items-center gap-2">
-      <label htmlFor="role-switcher" className="text-sm text-muted-foreground">
+      <label htmlFor="role-switcher" className="hidden text-sm text-muted-foreground sm:inline">
         Acting as
       </label>
       <Select value={role} onValueChange={(value) => setRole(value as Role)}>
-        <SelectTrigger id="role-switcher" className="w-44">
+        <SelectTrigger id="role-switcher" className="w-36 sm:w-44">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

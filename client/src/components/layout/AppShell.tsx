@@ -20,8 +20,8 @@ export function AppShell() {
         Skip to main content
       </a>
       <header className="border-b bg-card">
-        <div className="container flex h-14 items-center justify-between">
-          <div className="flex items-center gap-6">
+        <div className="container flex flex-wrap items-center justify-between gap-y-2 py-3">
+          <div className="flex items-center gap-4 sm:gap-6">
             <Link to="/" className="flex items-center gap-2 font-semibold">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
               <span>Conforme</span>
