@@ -61,3 +61,21 @@ export function requireRole(...allowed: Role[]) {
     next();
   };
 }
+
+/**
+ * Controllers need req.user as a non-optional AuthenticatedUser — attachUser
+ * always runs before any route and either sets it or stops the request, so
+ * it's genuinely never undefined by the time a controller executes. That
+ * guarantee lived only in a comment before, backed by a `req.user!`
+ * non-null assertion at every call site. This makes it an explicit,
+ * defensive check instead: if the invariant is ever violated (a future
+ * route wired without attachUser, a refactor that reorders middleware), this
+ * throws a clear AuthorizationError rather than a silent `undefined.role`
+ * TypeError deep inside a service.
+ */
+export function getAuthenticatedUser(req: Request): AuthenticatedUser {
+  if (!req.user) {
+    throw new AuthorizationError('No authenticated user on request — attachUser must run before this route.');
+  }
+  return req.user;
+}

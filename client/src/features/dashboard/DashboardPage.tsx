@@ -15,8 +15,8 @@ export function DashboardPage() {
 
       {isLoading && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-24 w-full" />
+          {['awaiting-triage', 'triaged-open', 'high-critical-risk', 'closed'].map((label) => (
+            <Skeleton key={label} className="h-24 w-full" />
           ))}
         </div>
       )}

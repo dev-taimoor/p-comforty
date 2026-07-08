@@ -17,7 +17,7 @@ import {
   useRecordInvestigation,
   useUpdateCorrectiveAction,
 } from '@/hooks/useCaseMutations';
-import { CaseDetailDto, CorrectiveActionStatus } from '@/api/types';
+import { CaseDetailDto, TriageDecisionDto, CorrectiveActionStatus } from '@/api/types';
 
 /**
  * Triage, investigation-outcome, and corrective-action-status controls are
@@ -44,7 +44,7 @@ export function DecisionPanel({ detail, canAct }: { detail: CaseDetailDto; canAc
       {detail.status === 'Reported' && <TriageSection caseId={detail.id} canAct={canAct} />}
       {detail.status === 'Triaged' && detail.triageDecision && (
         <>
-          <TriageSummary detail={detail} />
+          <TriageSummary decision={detail.triageDecision} />
           {detail.triageDecision.requiresInvestigation && !detail.investigationOutcome && (
             <InvestigationSection caseId={detail.id} canAct={canAct} />
           )}
@@ -61,8 +61,7 @@ export function DecisionPanel({ detail, canAct }: { detail: CaseDetailDto; canAc
   );
 }
 
-function TriageSummary({ detail }: { detail: CaseDetailDto }) {
-  const decision = detail.triageDecision!;
+function TriageSummary({ decision }: { decision: TriageDecisionDto }) {
   return (
     <Card>
       <CardHeader>

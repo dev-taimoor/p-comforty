@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { Container } from '../config/container';
+import { env } from '../config/env';
 import { createApiRouter } from './routes';
 import { createHealthRouter } from './routes/health.routes';
 import { CaseController } from './controllers/CaseController';
@@ -34,7 +35,7 @@ export function createApp(container: Container): Express {
   const app = express();
 
   app.use(helmet());
-  app.use(cors({ origin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173' }));
+  app.use(cors({ origin: env.clientOrigin }));
   app.use(express.json());
   app.use(requestLogger);
 
