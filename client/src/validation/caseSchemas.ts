@@ -7,10 +7,16 @@ import { z } from 'zod';
  * remains the actual source of truth and re-validates independently.
  */
 
+/** Same named length tiers as the server's caseValidators.ts — kept in
+ * sync by hand as part of the documented mirroring trade-off. */
+const SHORT_TEXT_MAX = 200;
+const LONG_TEXT_MAX = 5000;
+const NOTE_MAX = 2000;
+
 export const createCaseSchema = z.object({
-  title: z.string().trim().min(1, 'Title is required.').max(200),
-  description: z.string().trim().min(1, 'Description is required.').max(5000),
-  reportedBy: z.string().trim().min(1, 'Reported by is required.').max(200),
+  title: z.string().trim().min(1, 'Title is required.').max(SHORT_TEXT_MAX),
+  description: z.string().trim().min(1, 'Description is required.').max(LONG_TEXT_MAX),
+  reportedBy: z.string().trim().min(1, 'Reported by is required.').max(SHORT_TEXT_MAX),
 });
 export type CreateCaseFormValues = z.infer<typeof createCaseSchema>;
 
@@ -20,7 +26,7 @@ export const triageSchema = z.object({
   isRepeatIncident: z.boolean(),
   requiresInvestigation: z.boolean(),
   requiresCorrectiveAction: z.boolean(),
-  notes: z.string().trim().min(1).max(2000).optional().or(z.literal('')),
+  notes: z.string().trim().min(1).max(NOTE_MAX).optional().or(z.literal('')),
 });
 export type TriageFormValues = z.infer<typeof triageSchema>;
 
@@ -39,6 +45,6 @@ export const correctiveActionSchema = z.object({
 export type CorrectiveActionFormValues = z.infer<typeof correctiveActionSchema>;
 
 export const closeCaseSchema = z.object({
-  reviewNote: z.string().trim().min(1).max(2000).optional().or(z.literal('')),
+  reviewNote: z.string().trim().min(1).max(NOTE_MAX).optional().or(z.literal('')),
 });
 export type CloseCaseFormValues = z.infer<typeof closeCaseSchema>;

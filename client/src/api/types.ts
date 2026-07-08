@@ -11,6 +11,13 @@ export type RiskLevel = 'Low' | 'Medium' | 'High' | 'Critical';
 export type InvestigationOutcome = 'Cleared' | 'ConfirmedIssue';
 export type CorrectiveActionStatus = 'Open' | 'Completed';
 export type Role = 'ComplianceManager' | 'Auditor' | 'Viewer';
+export type AuditAction =
+  | 'CaseReported'
+  | 'CaseTriaged'
+  | 'InvestigationOutcomeRecorded'
+  | 'CorrectiveActionStatusUpdated'
+  | 'ReviewNoteRecorded'
+  | 'CaseClosed';
 
 export interface CaseSummaryDto {
   id: string;
@@ -57,7 +64,7 @@ export interface CaseDetailDto {
 export interface AuditEntryDto {
   id: string;
   caseId: string;
-  action: string;
+  action: AuditAction;
   performedBy: string;
   performedAt: string;
   summary: string;

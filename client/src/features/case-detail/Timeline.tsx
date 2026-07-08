@@ -1,9 +1,15 @@
 import { FileText, ClipboardCheck, Search, Wrench, MessageSquare, Lock, CircleDot } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { AuditEntryDto } from '@/api/types';
+import { AuditEntryDto, AuditAction } from '@/api/types';
 
-const ICON_BY_ACTION: Record<string, typeof FileText> = {
+/**
+ * Typed as Record<AuditAction, ...>, not Record<string, ...> — if the
+ * server ever adds a new AuditAction, this map fails to compile until an
+ * icon is chosen for it, instead of silently falling back to CircleDot
+ * forever.
+ */
+const ICON_BY_ACTION: Record<AuditAction, typeof FileText> = {
   CaseReported: FileText,
   CaseTriaged: ClipboardCheck,
   InvestigationOutcomeRecorded: Search,

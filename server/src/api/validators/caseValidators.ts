@@ -11,14 +11,21 @@ import { z } from 'zod';
  * it without needing a shared import).
  */
 
+/** Named length tiers, not repeated bare numbers — a short identifier/label
+ * field, a long free-text field, and a note-length field all mean something
+ * different even when two of them happen to share a limit today. */
+const SHORT_TEXT_MAX = 200;
+const LONG_TEXT_MAX = 5000;
+const NOTE_MAX = 2000;
+
 export const caseIdParamSchema = z.object({
-  id: z.string().trim().min(1, 'Case id is required.').max(200),
+  id: z.string().trim().min(1, 'Case id is required.').max(SHORT_TEXT_MAX),
 });
 
 export const createCaseSchema = z.object({
-  title: z.string().trim().min(1, 'Title is required.').max(200),
-  description: z.string().trim().min(1, 'Description is required.').max(5000),
-  reportedBy: z.string().trim().min(1, 'Reported by is required.').max(200),
+  title: z.string().trim().min(1, 'Title is required.').max(SHORT_TEXT_MAX),
+  description: z.string().trim().min(1, 'Description is required.').max(LONG_TEXT_MAX),
+  reportedBy: z.string().trim().min(1, 'Reported by is required.').max(SHORT_TEXT_MAX),
 });
 
 export const triageSchema = z.object({
@@ -27,7 +34,7 @@ export const triageSchema = z.object({
   isRepeatIncident: z.boolean(),
   requiresInvestigation: z.boolean(),
   requiresCorrectiveAction: z.boolean(),
-  notes: z.string().trim().min(1).max(2000).optional(),
+  notes: z.string().trim().min(1).max(NOTE_MAX).optional(),
 });
 
 export const investigationSchema = z.object({
@@ -39,5 +46,5 @@ export const correctiveActionSchema = z.object({
 });
 
 export const closeCaseSchema = z.object({
-  reviewNote: z.string().trim().min(1).max(2000).optional(),
+  reviewNote: z.string().trim().min(1).max(NOTE_MAX).optional(),
 });
