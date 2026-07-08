@@ -16,6 +16,40 @@ export interface ReportCaseInput {
   readonly reportedAt?: Date;
 }
 
+export interface TriageDecisionSnapshot {
+  readonly hasInjury: boolean;
+  readonly hazardPresent: boolean;
+  readonly isRepeatIncident: boolean;
+  readonly requiresInvestigation: boolean;
+  readonly requiresCorrectiveAction: boolean;
+  readonly notes: string | null;
+  readonly decidedBy: string;
+  readonly decidedAt: Date;
+}
+
+/**
+ * Plain-data snapshot of a Case's full state. This is the ONLY way to get
+ * data out of a Case for storage, and the ONLY way to reconstruct one back —
+ * a deliberate seam. Repositories use it to store/return copies instead of
+ * live references (no shared mutable state between what's stored and what a
+ * caller holds), and it is the exact shape a future Mongo mapper would use
+ * to read/write documents (see ARCHITECTURE.md §16).
+ */
+export interface CaseSnapshot {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly reportedBy: string;
+  readonly reportedAt: Date;
+  readonly status: CaseStatus;
+  readonly triageDecision: TriageDecisionSnapshot | null;
+  readonly investigationOutcome: InvestigationOutcome | null;
+  readonly correctiveActionStatus: CorrectiveActionStatus | null;
+  readonly reviewNote: string | null;
+  readonly closedAt: Date | null;
+  readonly closedBy: string | null;
+}
+
 /**
  * Aggregate root. Owns structural invariants only (valid transitions,
  * "closed means immutable", risk level is always derived from a real
@@ -185,5 +219,75 @@ export class Case {
     if (this._status === 'Closed') {
       throw new InvalidStateError('Closed cases cannot be edited.');
     }
+  }
+
+  toSnapshot(): CaseSnapshot {
+    const decision = this._triageDecision;
+    return {
+      id: this.id,
+      title: this.title,
+      description: this.description,
+      reportedBy: this.reportedBy,
+      reportedAt: new Date(this.reportedAt.getTime()),
+      status: this._status,
+      triageDecision: decision
+        ? {
+            hasInjury: decision.hasInjury,
+            hazardPresent: decision.hazardPresent,
+            isRepeatIncident: decision.isRepeatIncident,
+            requiresInvestigation: decision.requiresInvestigation,
+            requiresCorrectiveAction: decision.requiresCorrectiveAction,
+            notes: decision.notes,
+            decidedBy: decision.decidedBy,
+            decidedAt: new Date(decision.decidedAt.getTime()),
+          }
+        : null,
+      investigationOutcome: this._investigationOutcome,
+      correctiveActionStatus: this._correctiveActionStatus,
+      reviewNote: this._reviewNote,
+      closedAt: this._closedAt ? new Date(this._closedAt.getTime()) : null,
+      closedBy: this._closedBy,
+    };
+  }
+
+  /**
+   * Reconstructs a Case from a snapshot without replaying its methods (no
+   * spurious audit entries, no re-validation of already-recorded facts).
+   * Only infrastructure code (repositories, future Mongo mapper) should ever
+   * call this — application/domain code always goes through the
+   * invariant-enforcing methods above.
+   */
+  static fromSnapshot(snapshot: CaseSnapshot): Case {
+    const c = new Case(
+      snapshot.id,
+      snapshot.title,
+      snapshot.description,
+      snapshot.reportedBy,
+      new Date(snapshot.reportedAt.getTime()),
+    );
+
+    c._status = snapshot.status;
+    c._triageDecision = snapshot.triageDecision
+      ? TriageDecision.create(
+          {
+            hasInjury: snapshot.triageDecision.hasInjury,
+            hazardPresent: snapshot.triageDecision.hazardPresent,
+            isRepeatIncident: snapshot.triageDecision.isRepeatIncident,
+            requiresInvestigation: snapshot.triageDecision.requiresInvestigation,
+            requiresCorrectiveAction: snapshot.triageDecision.requiresCorrectiveAction,
+            notes: snapshot.triageDecision.notes ?? undefined,
+          },
+          snapshot.triageDecision.decidedBy,
+          new Date(snapshot.triageDecision.decidedAt.getTime()),
+        )
+      : null;
+    c._riskLevel = c._triageDecision?.riskLevel ?? null;
+    c._investigationOutcome = snapshot.investigationOutcome;
+    c._correctiveActionStatus = snapshot.correctiveActionStatus;
+    c._reviewNote = snapshot.reviewNote;
+    c._closedAt = snapshot.closedAt ? new Date(snapshot.closedAt.getTime()) : null;
+    c._closedBy = snapshot.closedBy;
+
+    return c;
   }
 }
