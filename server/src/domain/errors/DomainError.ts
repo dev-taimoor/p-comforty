@@ -10,6 +10,10 @@ export abstract class DomainError extends Error {
 
 export class ValidationError extends DomainError {
   readonly code = 'VALIDATION_ERROR';
+
+  constructor(message: string, readonly details?: unknown) {
+    super(message);
+  }
 }
 
 export class NotFoundError extends DomainError {

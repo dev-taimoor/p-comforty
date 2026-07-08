@@ -1,5 +1,52 @@
-// TODO: Express app assembly.
-// Order: cors -> json body parser -> requestLogger -> auth -> routes ->
-// errorHandler (must be registered last). Export the configured app
-// (not listening) so tests can import it directly with supertest.
-export {};
+import express, { Express } from 'express';
+import cors from 'cors';
+import { Container } from '../config/container';
+import { createApiRouter } from './routes';
+import { createHealthRouter } from './routes/health.routes';
+import { CaseController } from './controllers/CaseController';
+import { attachUser } from './middleware/auth';
+import { requestLogger } from './middleware/requestLogger';
+import { errorHandler } from './middleware/errorHandler';
+
+/**
+ * Takes a Container explicitly rather than constructing one internally —
+ * no hidden default, no module-level app instance. server.ts builds a
+ * container and calls this once; a future supertest suite builds its own
+ * container (optionally with seeded/faked services) and calls this too,
+ * fully isolated from any other test.
+ *
+ * Middleware order matters: cors -> json body parsing -> requestLogger
+ * (every request gets a correlation id before anything else runs) ->
+ * /health mounted BEFORE attachUser (a liveness probe has no identity to
+ * send — an uptime checker or load balancer isn't a Manager/Auditor/
+ * Viewer) -> attachUser -> case routes (which need identity for
+ * requireRole checks) -> errorHandler (must be last; Express identifies
+ * error middleware by its 4-argument signature).
+ *
+ * Helmet / rate limiting are deliberately not here yet — that's the
+ * security-review phase, not this one.
+ */
+export function createApp(container: Container): Express {
+  const app = express();
+
+  app.use(cors());
+  app.use(express.json());
+  app.use(requestLogger);
+
+  app.use('/api/health', createHealthRouter());
+
+  app.use(attachUser);
+
+  const controller = new CaseController(
+    container.caseService,
+    container.triageService,
+    container.closureService,
+    container.caseQueryService,
+  );
+
+  app.use('/api', createApiRouter(controller));
+
+  app.use(errorHandler);
+
+  return app;
+}
