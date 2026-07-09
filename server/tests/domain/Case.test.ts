@@ -23,6 +23,24 @@ describe('Case', () => {
     expect(c.riskLevel).toBe('Critical');
   });
 
+  it('applyTriage auto-sets correctiveActionStatus to Open when corrective action is required', () => {
+    const c = reportCase();
+    c.applyTriage(
+      { hasInjury: false, hazardPresent: false, isRepeatIncident: false, requiresInvestigation: false, requiresCorrectiveAction: true },
+      'manager@example.com',
+    );
+    expect(c.correctiveActionStatus).toBe('Open');
+  });
+
+  it('applyTriage leaves correctiveActionStatus null when corrective action is not required', () => {
+    const c = reportCase();
+    c.applyTriage(
+      { hasInjury: false, hazardPresent: false, isRepeatIncident: false, requiresInvestigation: false, requiresCorrectiveAction: false },
+      'manager@example.com',
+    );
+    expect(c.correctiveActionStatus).toBeNull();
+  });
+
   it('applyTriage returns a CaseTriaged audit entry', () => {
     const c = reportCase();
     const entry = c.applyTriage(

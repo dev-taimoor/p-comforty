@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { Case } from '../../src/domain/case/Case';
 import { ClosurePolicy } from '../../src/domain/rules/ClosurePolicy';
-import { MustBeTriagedRule } from '../../src/domain/rules/rules/MustBeTriagedRule';
-import { HighRiskRequiresReviewNoteRule } from '../../src/domain/rules/rules/HighRiskRequiresReviewNoteRule';
-import { InvestigationRequiresOutcomeRule } from '../../src/domain/rules/rules/InvestigationRequiresOutcomeRule';
-import { CorrectiveActionMustNotBeOpenRule } from '../../src/domain/rules/rules/CorrectiveActionMustNotBeOpenRule';
+import {
+  MustBeTriagedRule,
+  HighRiskRequiresReviewNoteRule,
+  InvestigationRequiresOutcomeRule,
+  CorrectiveActionMustNotBeOpenRule,
+} from '../../src/domain/rules/rules';
 
 function buildPolicy() {
   return new ClosurePolicy([
@@ -56,8 +58,8 @@ describe('ClosurePolicy', () => {
       { hasInjury: false, hazardPresent: false, isRepeatIncident: false, requiresInvestigation: false, requiresCorrectiveAction: true },
       'manager@example.com',
     );
-    c.recordCorrectiveActionStatus('Open', 'manager@example.com');
-    expect(buildPolicy().evaluate(c).blockers).toContain('Corrective action is still open.');
+    expect(c.correctiveActionStatus).toBe('Open');
+    expect(buildPolicy().evaluate(c).blockers).toContain('Corrective action must be confirmed completed.');
 
     c.recordCorrectiveActionStatus('Completed', 'manager@example.com');
     expect(buildPolicy().evaluate(c).canClose).toBe(true);

@@ -62,7 +62,10 @@ export function ClosureAssistant({ detail, canAct }: { detail: CaseDetailDto; ca
                 {closeCase.error.message}
               </p>
             )}
-            <Button type="submit" disabled={!canAct || closeCase.isPending}>
+            <Button
+              type="submit"
+              disabled={!canAct || closeCase.isPending || !detail.closureEvaluation.canClose}
+            >
               {closeCase.isPending ? 'Closing…' : 'Close case'}
             </Button>
           </form>

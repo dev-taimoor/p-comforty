@@ -1,9 +1,11 @@
 import { PermissionService } from '../domain/permissions/PermissionService';
 import { ClosurePolicy } from '../domain/rules/ClosurePolicy';
-import { MustBeTriagedRule } from '../domain/rules/rules/MustBeTriagedRule';
-import { HighRiskRequiresReviewNoteRule } from '../domain/rules/rules/HighRiskRequiresReviewNoteRule';
-import { InvestigationRequiresOutcomeRule } from '../domain/rules/rules/InvestigationRequiresOutcomeRule';
-import { CorrectiveActionMustNotBeOpenRule } from '../domain/rules/rules/CorrectiveActionMustNotBeOpenRule';
+import {
+  MustBeTriagedRule,
+  HighRiskRequiresReviewNoteRule,
+  InvestigationRequiresOutcomeRule,
+  CorrectiveActionMustNotBeOpenRule,
+} from '../domain/rules/rules';
 import { InMemoryCaseRepository } from '../infrastructure/repositories/InMemoryCaseRepository';
 import { InMemoryAuditRepository } from '../infrastructure/repositories/InMemoryAuditRepository';
 import { CaseService } from '../application/services/CaseService';

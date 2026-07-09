@@ -45,11 +45,11 @@ export function CaseListPage() {
         </p>
       )}
 
-      {cases && cases.length === 0 && (
+      {!showCreateForm && cases && cases.length === 0 && (
         <EmptyState icon={FolderOpen} title="No cases yet" description="Reported cases will appear here." />
       )}
 
-      {cases && cases.length > 0 && (
+      {!showCreateForm && cases && cases.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>

@@ -137,6 +137,9 @@ export class Case {
     this._triageDecision = decision;
     this._riskLevel = decision.riskLevel;
     this._status = 'Triaged';
+    if (decision.requiresCorrectiveAction) {
+      this._correctiveActionStatus = 'Open';
+    }
 
     return AuditEntry.create({
       caseId: this.id,

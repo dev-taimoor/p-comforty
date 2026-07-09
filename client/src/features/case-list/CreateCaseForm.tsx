@@ -1,5 +1,6 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TextField, TextareaField } from '@/components/shared/FormControls';
@@ -12,6 +13,7 @@ import { useCreateCase } from '@/hooks/useCaseMutations';
  */
 export function CreateCaseForm({ onCreated }: { onCreated: () => void }) {
   const createCase = useCreateCase();
+  const navigate = useNavigate();
   const { control, handleSubmit, reset, formState } = useForm<CreateCaseFormValues>({
     resolver: zodResolver(createCaseSchema),
     mode: 'onTouched',
@@ -20,9 +22,10 @@ export function CreateCaseForm({ onCreated }: { onCreated: () => void }) {
 
   function onSubmit(values: CreateCaseFormValues) {
     createCase.mutate(values, {
-      onSuccess: () => {
+      onSuccess: (created) => {
         reset();
         onCreated();
+        navigate(`/cases/${created.id}`);
       },
     });
   }

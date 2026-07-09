@@ -33,7 +33,7 @@ fine in production).
 ## Tests
 
 ```bash
-npm run test:server   # 55 tests: domain, application, infrastructure, API (Vitest)
+npm run test:server   # domain, application, infrastructure, API suites (Vitest)
 npm run test:client   # component tests (Vitest)
 ```
 
@@ -41,159 +41,230 @@ Backend tests are the ones worth reading if you want to see the business rules
 exercised directly — `server/tests/domain/ClosurePolicy.test.ts` and
 `server/tests/domain/Case.test.ts` in particular.
 
-## Architecture
+---
 
-Clean Architecture, dependency-inverted: `domain` → `application` → `infrastructure` /
-`api`, arrows point inward only, verified with no violations during the Phase 16
-refactor pass. Full rationale in [`ARCHITECTURE.md`](./ARCHITECTURE.md) (backend) and
-[`FRONTEND_ARCHITECTURE.md`](./FRONTEND_ARCHITECTURE.md) (client).
+## Product / Technical Notes
 
-- **Domain** (`server/src/domain`) — pure TypeScript, zero framework imports. `Case`
-  (aggregate root), `TriageDecision`/`AuditEntry` (frozen value objects), `ClosurePolicy`
-  (composable closure rules), `PermissionService` (role → capability table).
-- **Application** (`server/src/application`) — `CaseService`, `TriageService`,
-  `ClosureService`, `CaseQueryService`, `AuditService`. Orchestration only: authorize,
-  delegate to the domain, persist, audit, return a DTO. No business rules live here.
-- **Infrastructure** (`server/src/infrastructure`) — `InMemoryCaseRepository`,
-  `InMemoryAuditRepository`. Store snapshots, not live entities, so a caller mutating a
-  returned `Case` can never corrupt what's stored.
-- **API** (`server/src/api`) — Express routes, Zod validators, thin controllers,
-  middleware (`attachUser`, `requireRole`, `errorHandler`, `requestLogger`).
-- **Client** (`client/src`) — React + Vite + Tailwind + shadcn-style primitives +
-  React Query + React Hook Form + Zod. Three routes: Dashboard, Case List, Case Detail
-  (which composes Decision Panel / Closure Assistant / Timeline / Audit Log as tabs,
-  not separate pages).
+### What I optimised for
 
-## Folder structure
+Given the time constraint, I prioritized clean architecture, maintainability, and
+correctness over feature completeness. Key areas of focus:
 
-```
-server/src/
-  domain/          Case, value objects, ClosurePolicy + rules, PermissionService, errors
-  application/     services, DTOs, mappers, repository port interfaces
-  infrastructure/  in-memory repository implementations, logging
-  api/             routes, controllers, validators, middleware
-  config/          composition root (container.ts)
-server/tests/      domain / application / infrastructure / api test suites
+- **Business rules in the domain layer** rather than the UI, so they stay testable and
+  are enforced consistently regardless of which client calls the API.
+- **Separation of concerns** using controllers, services, repositories, DTOs, and
+  mappers — clear responsibilities, low coupling.
+- **Type safety** across frontend and backend, via TypeScript and Zod validation.
+- **Meaningful automated tests** covering critical business rules rather than chasing
+  high coverage for its own sake.
+- **A modern, responsive UI** with clear visual feedback, accessibility, and a workflow
+  suited to a compliance application.
+- **Scalability** by abstracting persistence behind a repository interface
+  (`CaseRepository`, `AuditRepository`), so the in-memory implementation can be swapped
+  for MongoDB with minimal changes elsewhere.
 
-client/src/
-  features/        dashboard, case-list, case-detail, auth (one folder per page-family)
-  components/ui/   shadcn-style primitives (button, card, select, ...)
-  components/shared/ StatusBadge, RiskBadge, BlockerList, FormControls, ErrorBoundary
-  hooks/           React Query hooks (queries + mutations)
-  api/             hand-mirrored DTOs, httpClient, casesApi
-  validation/      client-side Zod schemas (UX mirror of server validators)
-```
+### What I deliberately skipped
 
-## Business rules
+To stay within scope, features that would add significant infrastructure complexity
+without improving the assessment objectives were intentionally left out:
 
-Live in exactly one place: `server/src/domain/rules/` (`ClosurePolicy` + one file per
-rule) and `server/src/domain/case/RiskLevel.ts` (risk calculation). Never in
-controllers, never in React — enforced by design and by a Phase 16 audit that found
-zero violations.
+- Authentication (JWT/OAuth)
+- A persistent database (in-memory repository used instead, as permitted)
+- User management
+- File attachments
+- Notifications
+- Pagination and advanced filtering
+- Real-time updates (WebSockets/SSE)
+- Audit history persistence beyond the application's lifecycle
 
-- **Risk level** is computed, not chosen: `calculateRiskLevel({ hasInjury, hazardPresent,
-  isRepeatIncident })` — a pure function, exhaustively tested (8 input combinations).
-- **Closure rules**, each a standalone, independently testable class:
-  - `MustBeTriagedRule` — case must have moved past `Reported`.
-  - `HighRiskRequiresReviewNoteRule` — High/Critical risk needs a review note.
-  - `InvestigationRequiresOutcomeRule` — if flagged, needs a recorded outcome.
-  - `CorrectiveActionMustNotBeOpenRule` — if flagged, status can't still be `Open`.
-- `ClosurePolicy.evaluate(case)` runs all four, returns `{ canClose, blockers: string[] }`
-  — the *same* result powers both the server's enforcement (`Case.close()` throws
-  `ClosureBlockedError` if blocked) and the client's "why is this blocked" helper. One
-  source of truth; the two can't drift apart.
-- A closed case is immutable: every mutation method on `Case` calls
+These are appropriate for a production system but were excluded here to focus on
+business logic, architecture, testing, and engineering judgement.
+
+### Where business rules live
+
+All business rules live in the backend domain/service layer, in exactly one place:
+`server/src/domain/rules/` (`ClosurePolicy` + the closure rule classes) and
+`server/src/domain/case/RiskLevel.ts` (risk calculation). The UI only displays current
+state and available actions — never re-implements a rule.
+
+Examples of backend-enforced rules:
+
+- A case cannot be closed before triage (`MustBeTriagedRule`).
+- High or Critical risk cases require a review note before closure
+  (`HighRiskRequiresReviewNoteRule`).
+- Cases flagged as requiring investigation cannot close until an investigation outcome
+  is recorded (`InvestigationRequiresOutcomeRule`).
+- Cases flagged as requiring corrective action cannot close while that action is still
+  `Open` (`CorrectiveActionMustNotBeOpenRule`).
+- Closed cases become immutable — every mutation method on `Case` calls
   `assertNotClosed()` first.
+- Permission checks run before any state-changing operation.
 
-## Authorization
+This keeps business rules consistent regardless of which client consumes the API.
 
-Three roles: `ComplianceManager`, `Auditor`, `Viewer`. Only `ComplianceManager` can
-create/triage/close/record investigation or corrective-action outcomes; the other two
-are read-only (identical, empty permission set — the proposal only distinguishes them
-by read-access semantics).
+### How permissions are enforced
 
-Enforced twice, deliberately (defense in depth):
+Defense in depth, enforced twice, deliberately:
+
 1. **Route middleware** (`requireRole('ComplianceManager')`) — cheap, fails fast.
 2. **Service layer** (`PermissionService.assertCan(role, action)`) — unconditional.
    Every `TriageService`/`ClosureService`/`CaseService` method calls this before doing
-   anything. A routing mistake, a middleware bug, or a future non-HTTP caller (a queue
-   worker, a script) still can't bypass real authorization, because the service never
-   trusts its caller.
+   anything, so a routing mistake, a middleware bug, or a future non-HTTP caller (a
+   queue worker, a script) still can't bypass real authorization.
 
-**Identity is fake, on purpose.** There is no login — a client declares its role via
-an `x-user-role` header (see `client/src/features/auth/useAuth.ts` and
-`server/src/api/middleware/auth.ts`). This is the documented, intentional scope for
-this assessment. Swapping in real authentication touches exactly one function
-(`attachUser`); `PermissionService`, `ClosurePolicy`, and every service are unaffected.
+Current roles:
 
-## Trade-offs
+- **ComplianceManager** — full access (create/triage/close/record investigation and
+  corrective-action outcomes).
+- **Auditor** — read-only.
+- **Viewer** — read-only.
+
+`Auditor` and `Viewer` currently have identical (empty) permission sets — the proposal
+only distinguishes them by intent/semantics, not by capability, so only
+`ComplianceManager` can perform any state-changing operation.
+
+### How closure rules are enforced
+
+Closure logic is centralized in a dedicated `ClosurePolicy` in the domain layer,
+composed from independently testable rule classes. Instead of scattering conditionals
+through controllers or UI components, every closure attempt passes through the policy
+engine, which evaluates all required conditions and returns either:
+
+- ready to close, or
+- a list of blocking reasons explaining why closure isn't permitted.
+
+`ClosurePolicy.evaluate(case)` returns `{ canClose, blockers: string[] }` — the *same*
+result powers both the server's enforcement (`Case.close()` throws
+`ClosureBlockedError` if blocked) and the client's "why is this blocked" helper. One
+source of truth; the two can't drift apart.
+
+This keeps business rules centralized, reusable, easily testable, and independent of
+the presentation layer. The frontend uses the result to explain the block to the user;
+the backend remains the ultimate source of truth.
+
+### Trade-offs
 
 Full log with context in [`decisions.md`](./decisions.md). Highlights:
 
-- **DTOs and validation schemas are hand-mirrored** between `client/src/api/types.ts`
-  / `client/src/validation/caseSchemas.ts` and their server counterparts, instead of a
+- **DTOs and validation schemas are hand-mirrored** between `client/src/api/types.ts` /
+  `client/src/validation/caseSchemas.ts` and their server counterparts, instead of a
   shared package. Making `shared/` a real npm workspace package is legitimate work,
   just not earned at this scope — logged with the real fix path spelled out.
 - **No optimistic updates.** Every mutation returns a server-computed
   `closureEvaluation`; guessing it client-side would either go stale before the
   refetch resolves or require re-implementing `ClosurePolicy` in JavaScript.
-- **The client never enforces "review note required for high risk"** even though the
-  UI labels it that way — that rule belongs to `HighRiskRequiresReviewNoteRule` on the
-  server only. Encoding it in the client Zod schema would be the client re-deriving a
-  business rule.
+- **No seed/demo data on server start** — the store is empty on boot, so every demo run
+  starts from a known state.
+- **No toast notifications** — success is shown via the UI actually changing state, not
+  a popup library.
 
-## What was skipped
+### What I would improve with more time
 
-- Real authentication (explicitly out of scope for this assessment).
-- A shared `client`/`server` types package (see trade-offs above).
-- Seed/demo data on server start — the store is empty on boot; deliberate, so every
-  demo run starts from a known state.
-- Pagination/filtering on the case list (small, fixed dataset at this scope).
-- Toast notifications — success is shown via the UI actually changing state, not a
-  popup library.
+If this were developed as a production application, I would extend it with:
 
-## What I'd improve with more time
+- MongoDB persistence — `Case.toSnapshot()`/`fromSnapshot()` were built as the exact
+  seam for this, behind the existing `CaseRepository`/`AuditRepository` interfaces.
+- Authentication and identity management (JWT/OAuth) behind `attachUser` — the only
+  function that would need to change.
+- Fine-grained role and permission management.
+- Optimistic concurrency/versioning to prevent conflicting updates.
+- Real-time updates using WebSockets or Server-Sent Events.
+- Background notifications for pending reviews.
+- Pagination, searching, and advanced filtering on the case list.
+- API documentation via OpenAPI/Swagger actually served (the `@openapi` JSDoc comments
+  on every route are already there — `swagger-ui-express` just isn't wired up).
+- A real `shared/` workspace package, as the single source of truth for DTOs.
+- Structured logging, monitoring, and distributed tracing.
+- Docker support and CI/CD automation.
+- Higher test coverage, including end-to-end testing.
 
-- Real Mongo repository implementations behind the existing `CaseRepository`/
-  `AuditRepository` interfaces — `Case.toSnapshot()`/`fromSnapshot()` were built as
-  the exact seam for this.
-- Turn `shared/` into a real workspace package, single source of truth for DTOs.
-- Real auth behind `attachUser`.
-- OpenAPI/Swagger UI actually served (the `@openapi` JSDoc comments on every route are
-  already there, `swagger-ui-express` just isn't wired up).
+The architecture was intentionally designed so these could be added without major
+refactoring.
 
-## AI usage
+---
 
-Built with Claude Code (Sonnet 5), phase by phase, each phase explained before
-implementation, then verified against the actual running system (typecheck + full
-test suite + live browser automation), not just accepted on green checkmarks.
+## AI Usage
 
-**Where it helped:** generating consistent, boilerplate-heavy code fast and uniformly
-— the shadcn-style UI primitive set, the RHF+Zod wiring across five forms, the
-repetitive-but-necessary DTO/mapper layer.
+### AI tools used
 
-**Where it was weak or risky, concretely:**
-- Introduced a real bug (`requestLogger` reading `req.path` inside a `res.on('finish',
-  ...)` callback, after Express had already rewritten `req.url` during nested-router
-  dispatch) that only surfaced by reading test stdout output, not by code review.
+- **Claude Code** for implementation, code generation, refactoring, and architectural
+  discussion — built phase by phase, each phase explained before implementation, then
+  verified against the actual running system.
+- **ChatGPT** for architectural planning, reviewing design decisions, validating
+  trade-offs, interview preparation, and refining documentation.
+
+### What they helped with
+
+- Initial project scaffolding.
+- Generating repetitive boilerplate — the shadcn-style UI primitive set, the RHF+Zod
+  wiring across the forms, the DTO/mapper layer.
+- Suggesting component and folder organization.
+- Generating initial unit test structures.
+- Refactoring code for readability and maintainability.
+- Reviewing architecture and identifying potential improvements.
+- Producing documentation and interview preparation material.
+
+AI was used as a productivity tool, not a replacement for engineering judgement.
+
+### Where AI was useful
+
+AI significantly accelerated repetitive boilerplate — API endpoints, DTOs, mapper
+functions, and initial test scaffolding — leaving more time for business rules,
+architecture, testing strategy, and code quality.
+
+### Where AI was weak, risky, or wrong
+
+Concrete cases caught during this project:
+
 - While building the close-case form, it started to add client-side enforcement of
-  "review note required for high-risk cases" — which would have quietly duplicated a
-  server-only business rule into React, violating a constraint set several phases
-  earlier. Caught before committing, documented in `decisions.md` rather than silently
-  fixed.
+  "review note required for high-risk cases" — quietly duplicating a server-only
+  business rule into React, which would have violated the "business rules live only in
+  the domain layer" constraint. Caught before committing; not silently fixed, logged in
+  `decisions.md`. This is one instance of a general pattern — AI tends to optimize for
+  the quickest working implementation, which often means reaching for logic in
+  controllers or components instead of the domain/service layer.
+- It introduced a real bug in `requestLogger` — reading `req.path` inside a
+  `res.on('finish', ...)` callback, after Express had already rewritten `req.url`
+  during nested-router dispatch. This only surfaced by reading test stdout output, not
+  by code review alone.
+- Corrective action was not working on UI, manual testing found that issue.
+- A few UI bugs were there.
+- Over engineered a few files, so optimized and remove the extra files.
 
-**How AI-generated code was validated:** every phase ended in typecheck (both
-workspaces) + the full test suite + a live pass — actually running both dev servers
-and driving the real flow through a browser (create → triage → close, role switching,
-mobile viewport), not just `curl`. Two real bugs were caught this way that a
-typecheck or unit test alone would have missed (the health-endpoint auth bug, the
-request-path logging bug above).
+### How AI-generated code was validated
 
-**How a team should use this responsibly:** treat AI output as a fast first draft, not
-an architectural authority — a human still needs to know *why* a boundary exists (e.g.
-why `Case` never calls `PermissionService` itself) well enough to catch the model
-quietly crossing it. Verify against the running system, not the diff. Keep a decisions
-log so trade-offs are traceable later instead of reconstructed from memory.
+AI-generated code was never assumed correct. Every phase ended in:
+
+- Manual code review.
+- TypeScript type checking (both workspaces).
+- The full automated test suite.
+- Verifying business rules against the actual project requirements.
+- A live pass — running both dev servers and driving the real flow through a browser
+  (create → triage → close, role switching, mobile viewport), not just `curl`.
+
+Two real bugs were caught only by the live browser pass, not by typecheck or unit
+tests alone: a health-endpoint auth bug and the `requestLogger` path bug above. Every
+AI-generated change was treated as a draft requiring engineering review.
+
+### Responsible use of AI
+
+AI should augment engineering, not replace it. A responsible workflow means:
+
+- Using AI to accelerate repetitive implementation tasks.
+- Keeping architectural decisions and business logic under human ownership — a human
+  still needs to know *why* a boundary exists (e.g. why `Case` never calls
+  `PermissionService` itself) well enough to catch the model quietly crossing it.
+- Reviewing all generated code before accepting it.
+- Validating functionality through testing and manual verification, against the
+  running system, not just the diff.
+- Understanding every line before committing it.
+- Keeping a decisions log, so trade-offs are traceable later instead of reconstructed
+  from memory.
+
+AI is most effective as a collaborative development assistant; accountability for
+design, correctness, security, and maintainability stays with the engineer.
+
+---
 
 ## Known limitations
 

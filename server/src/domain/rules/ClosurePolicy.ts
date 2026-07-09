@@ -1,4 +1,4 @@
-import { ClosureRule } from './ClosureRule';
+import { ClosureRule } from './rules';
 import type { Case } from '../case/Case';
 
 export interface ClosureEvaluation {
