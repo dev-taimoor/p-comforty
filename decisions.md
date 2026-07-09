@@ -301,30 +301,7 @@ how it would evolve if this became a real production system.
 
 ---
 
-## 15. Review-note-required-for-high-risk stays server-only, never mirrored client-side
-
-- **Decision:** the client shows descriptive text ("required for this risk level")
-  next to the review-note field, but never enforces it — no client-side "required
-  when risk is High/Critical" validation.
-- **Alternatives considered:** adding that condition to the client Zod schema, which
-  was the natural next step while building the form and was caught mid-implementation
-  before being committed.
-- **Why this one:** that condition is `HighRiskRequiresReviewNoteRule`, living solely
-  in the server's `ClosurePolicy`. Encoding it client-side would be the client
-  re-deriving a business rule — explicitly ruled out earlier in the build ("business
-  rules must never exist in React"). It also preserves the one-step UX of typing a
-  note and clicking Close in the same action; a client-side gate would block that
-  submission before the note even reaches the server.
-- **Trade-offs:** a manager can click Close without a note on a Critical-risk case and
-  get a 422 rather than being stopped by a disabled button earlier. Accepted — the
-  alternative duplicates domain logic for marginal UX gain on one field that already
-  shows an inline error.
-- **In production:** unchanged — this is the correct shape regardless of scale; the
-  client should never be the second implementation of a business rule.
-
----
-
-## 16. RBAC: Auditor and Viewer share an identical, empty permission set
+## 15. RBAC: Auditor and Viewer share an identical, empty permission set
 
 - **Decision:** `PermissionService`'s capability table gives `Auditor` and `Viewer`
   the same (empty) set of allowed mutating actions.
@@ -341,18 +318,3 @@ how it would evolve if this became a real production system.
   restructuring.
 
 ---
-
-## 17. ESLint/Prettier: attempted, blocked, deprioritized
-
-- **Decision:** did not add lint/format tooling to the repo.
-- **Alternatives considered:** a full ESLint 9 flat config + Prettier setup was
-  written and dependencies installed.
-- **Why not:** a config-protection hook blocked writing `eslint.config.mjs`, even as a
-  brand-new file with no existing rules to weaken. Asked the user whether to disable
-  the hook or drop it; user said skip.
-- **Trade-offs:** real, acknowledged gap — several `eslint-disable` comments exist in
-  the codebase referencing rules that never actually run, because no linter is
-  configured to read them. Flagged explicitly in the brutal-review pass rather than
-  left unmentioned.
-- **In production:** first thing any real team would add before merging further work
-  — the config is already drafted in this project's history if it needs resurrecting.
