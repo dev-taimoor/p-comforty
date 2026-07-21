@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { RiskBadge } from '@/components/shared/RiskBadge';
+import { RiskBadge } from '../../src/components/shared/RiskBadge';
 
 describe('RiskBadge', () => {
   it('shows "Not yet triaged" when riskLevel is null', () => {

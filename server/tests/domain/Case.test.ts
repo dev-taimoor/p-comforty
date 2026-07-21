@@ -52,6 +52,20 @@ describe('Case', () => {
     expect(entry.performedBy).toBe('manager@example.com');
   });
 
+  it('applyTriage on an already-Triaged case throws InvalidStateError (no re-triage)', () => {
+    const c = reportCase();
+    c.applyTriage(
+      { hasInjury: false, hazardPresent: false, isRepeatIncident: false, requiresInvestigation: true, requiresCorrectiveAction: false },
+      'manager@example.com',
+    );
+    expect(() =>
+      c.applyTriage(
+        { hasInjury: true, hazardPresent: true, isRepeatIncident: false, requiresInvestigation: true, requiresCorrectiveAction: false },
+        'manager@example.com',
+      ),
+    ).toThrow(InvalidStateError);
+  });
+
   it('close() throws ClosureBlockedError when given a blocked evaluation', () => {
     const c = reportCase();
     expect(() =>
