@@ -132,6 +132,9 @@ export class Case {
     decidedAt: Date = new Date(),
   ): AuditEntry {
     this.assertNotClosed();
+    if (this._status !== 'Reported') {
+      throw new InvalidStateError('Case has already been triaged and cannot be re-triaged.');
+    }
 
     const decision = TriageDecision.create(input, decidedBy, decidedAt);
     this._triageDecision = decision;

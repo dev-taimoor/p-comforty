@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { BlockerList } from '@/components/shared/BlockerList';
+import { BlockerList } from '../../src/components/shared/BlockerList';
 
 /**
  * Renders the proposal's exact closure-helper format — the one place the

@@ -50,8 +50,10 @@ export function ClosureAssistant({ detail, canAct }: { detail: CaseDetailDto; ca
               control={control}
               name="reviewNote"
               label={`Review note ${
-                detail.riskLevel === 'High' || detail.riskLevel === 'Critical'
-                  ? '(required for this risk level)'
+                detail.closureEvaluation.blockers.some((blocker) =>
+                  blocker.toLowerCase().includes('review note'),
+                )
+                  ? '(required to close this case)'
                   : '(optional)'
               }`}
               placeholder="Reviewed with site manager, corrective action confirmed complete."
